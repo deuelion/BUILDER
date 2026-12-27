@@ -6,9 +6,9 @@
   global.ANDROID = Object.freeze({
     isAvailable: true,
     version: () => global.EROAndroid.version(),
-    startBackground: () => global.EROAndroid.startBackgroundService(),
-    stopBackground: () => global.EROAndroid.stopBackgroundService(),
-    isBackgroundEnabled: () => global.EROAndroid.isBackgroundServiceEnabled(),
+    startBackground: () => global.EROAndroid.openNotificationAccessSettings(),
+    stopBackground: () => true,
+    isBackgroundEnabled: () => false,
     enableNotificationAccess: () => global.EROAndroid.openNotificationAccessSettings(),
     getNotifications: () => JSON.parse(global.EROAndroid.readNotifications() || '[]'),
     isNotificationCaptureEnabled: () => global.EROAndroid.isNotificationCaptureEnabled(),

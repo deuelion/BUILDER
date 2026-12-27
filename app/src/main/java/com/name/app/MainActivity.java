@@ -46,7 +46,6 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQ_FILES = 5103;
     private static final int REQ_NOTIFICATIONS = 5104;
     private static final int REQ_FOLDERS = 5105;
-    private static final int REQ_POST_NOTIFICATIONS = 5106;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle savedInstanceState) {
@@ -96,37 +95,7 @@ public class MainActivity extends AppCompatActivity {
     public class EROBridge {
         @JavascriptInterface public String version() { return "1.0"; }
 
-        @JavascriptInterface public boolean startBackgroundService() {
-            PreferenceManager.getDefaultSharedPreferences(MainActivity.this).edit()
-                    .putBoolean("ero_background_enabled", true).apply();
-            runOnUiThread(() -> {
-                if (Build.VERSION.SDK_INT >= 33
-                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_POST_NOTIFICATIONS);
-                }
-                Intent service = new Intent(MainActivity.this, BackgroundMonitorService.class);
-                try {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
-                    else startService(service);
-                    Toast.makeText(MainActivity.this, "Background operation enabled", Toast.LENGTH_SHORT).show();
-                } catch (Exception e) {
-                    Toast.makeText(MainActivity.this, "Could not start background service", Toast.LENGTH_LONG).show();
-                }
-            });
-            return true;
-        }
-
-        @JavascriptInterface public boolean stopBackgroundService() {
-            PreferenceManager.getDefaultSharedPreferences(MainActivity.this).edit()
-                    .putBoolean("ero_background_enabled", false).apply();
-            runOnUiThread(() -> stopService(new Intent(MainActivity.this, BackgroundMonitorService.class)));
-            return true;
-        }
-
-        @JavascriptInterface public boolean isBackgroundServiceEnabled() {
-            return PreferenceManager.getDefaultSharedPreferences(MainActivity.this)
-                    .getBoolean("ero_background_enabled", false);
-        }
+        // NotificationListenerService runs without a persistent foreground-service notification.
 
         @JavascriptInterface public void openNotificationAccessSettings() {
             runOnUiThread(() -> startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")));
