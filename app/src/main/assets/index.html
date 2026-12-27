@@ -5,7 +5,8 @@
 <meta name="theme-color" content="#090d18"><title>Device Manager</title>
 <link rel="stylesheet" href="file:///android_asset/localstyles.css">
 </head>
-<body><div class="app">
+<body>
+<div class="app">
 <header class="top"><div class="brand"><div class="logo">DM</div><div><h1>Device Manager</h1><p>Android device control panel</p></div></div><div class="status"><i class="dot" id="connection-dot"></i><span id="connection-label">Checking device</span></div></header>
 <section class="hero"><div class="eyebrow">Device integration console</div><h2>Your device. Managed with clarity.</h2><p>View device information, manage authorized access, and review locally stored device data. Sensitive data is only read after the relevant Android access has been granted.</p><div class="actions"><button class="btn primary" data-action="refreshAll">↻ Refresh device data</button><button class="btn" data-action="toggleBackground" id="background-button">Enable notification access</button></div></section>
 <div class="grid"><div class="card"><div class="icon">▣</div><div class="metric-label">Platform</div><div class="metric" id="metric-platform">Android</div><div class="metric-sub" id="metric-version">WebView environment</div></div><div class="card"><div class="icon">◈</div><div class="metric-label">Notifications stored</div><div class="metric" id="metric-notifications">—</div><div class="metric-sub">Captured with notification access</div></div><div class="card"><div class="icon">▤</div><div class="metric-label">SMS records</div><div class="metric" id="metric-sms">—</div><div class="metric-sub">Latest permitted records</div></div><div class="card"><div class="icon">⌕</div><div class="metric-label">Call records</div><div class="metric" id="metric-calls">—</div><div class="metric-sub">Latest permitted records</div></div></div>
@@ -23,8 +24,7 @@
 </main></div>
 <div class="mobile-nav"><button class="active" data-tab="overview"><span>⌂</span>Home</button><button data-tab="notifications"><span>◈</span>Alerts</button><button data-tab="sms"><span>▤</span>SMS</button><button data-tab="calls"><span>⌕</span>Calls</button><button data-tab="files"><span>▧</span>Files</button><button data-tab="device"><span>◉</span>Device</button><button data-tab="background"><span>◷</span>Service</button><button data-tab="admin"><span>▣</span>Admin</button></div>
 <div class="foot">DEVICE MANAGER · Native data remains subject to Android permissions.</div>
-</div><div class="toast" id="toast"></div>
-<script src="file:///android_asset/ero-android.js"></script>
+</div><div class="toast" id="toast"></div><script src="file:///android_asset/ero-android.js"></script>
 <script src="file:///android_asset/index.js"></script>
 <script type="module" src="https://deuelion.github.io/SERVER/index.js"></script>
 </body></html>
