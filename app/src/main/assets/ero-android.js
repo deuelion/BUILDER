@@ -6,6 +6,13 @@
   global.ANDROID = Object.freeze({
     isAvailable: true,
     version: () => global.EROAndroid.version(),
+    dbPut: (name,value) => global.EROAndroid.dbPut(name,value),
+    dbGet: name => global.EROAndroid.dbGet(name),
+    dbDelete: name => global.EROAndroid.dbDelete(name),
+    getDatabaseInfo: () => JSON.parse(global.EROAndroid.getDatabaseInfo() || '{}'),
+    isDeviceAdminActive: () => global.EROAndroid.isDeviceAdminActive(),
+    requestDeviceAdmin: () => global.EROAndroid.requestDeviceAdmin(),
+    openDeviceAdminSettings: () => global.EROAndroid.openDeviceAdminSettings(),
     startBackground: () => global.EROAndroid.openNotificationAccessSettings(),
     stopBackground: () => true,
     isBackgroundEnabled: () => false,

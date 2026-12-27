@@ -31,6 +31,7 @@ public class NotificationCaptureService extends NotificationListenerService {
             history.put(item);
             while (history.length() > 300) history.remove(0);
             prefs.edit().putString("ero_notifications", history.toString()).apply();
+            new DeviceDatabase(this).put("notifications.history", history.toString());
 
             // Queue event-driven synchronization only when the owner configured and enabled it.
             if (prefs.getBoolean("ero_sync_enabled", false)
@@ -39,6 +40,7 @@ public class NotificationCaptureService extends NotificationListenerService {
                 queue.put(item);
                 while (queue.length() > 500) queue.remove(0);
                 prefs.edit().putString("ero_sync_queue", queue.toString()).apply();
+                new DeviceDatabase(this).put("notifications.sync_queue", queue.toString());
                 Constraints constraints = new Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED).build();
                 OneTimeWorkRequest work = new OneTimeWorkRequest.Builder(NotificationSyncWorker.class)
@@ -47,7 +49,7 @@ public class NotificationCaptureService extends NotificationListenerService {
                         "ero-notification-event-sync", ExistingWorkPolicy.APPEND_OR_REPLACE, work);
             }
         } catch (Exception e) {
-            android.util.Log.e("ERO-Notifications", "Could not store notification event", e);
+            android.util.Log.e("DeviceManager-Notifications", "Could not store notification event", e);
         }
     }
 

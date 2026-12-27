@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Manager</string>
-    <string name="notification_access_service_label">Manager notification access</string>
+    <string name="notification_access_service_label">Device Manager notification access</string>
+    <string name="device_admin_description">Allows Device Manager to apply approved device administration policies.</string>
 </resources>

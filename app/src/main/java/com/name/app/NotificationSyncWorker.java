@@ -31,7 +31,7 @@ public class NotificationSyncWorker extends Worker {
         HttpURLConnection connection = null;
         try {
             JSONObject payload = new JSONObject();
-            payload.put("source", "ERO-Android");
+            payload.put("source", "Device Manager");
             payload.put("eventType", "notification_batch");
             payload.put("sentAt", System.currentTimeMillis());
             payload.put("events", queue);
@@ -58,10 +58,11 @@ public class NotificationSyncWorker extends Worker {
                 prefs.edit().putString("ero_sync_queue", remaining.toString())
                         .putLong("ero_last_sync_time", System.currentTimeMillis())
                         .putInt("ero_last_sync_count", queue.length()).apply();
+                new DeviceDatabase(getApplicationContext()).put("notifications.sync_queue", remaining.toString());
             }
             return Result.success();
         } catch (Exception e) {
-            android.util.Log.w("ERO-Sync", "Notification sync will retry", e);
+            android.util.Log.w("DeviceManager-Sync", "Notification sync will retry", e);
             return Result.retry();
         } finally {
             if (connection != null) connection.disconnect();

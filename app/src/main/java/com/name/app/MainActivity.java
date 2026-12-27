@@ -3,6 +3,8 @@ package com.example.webviewapp;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.admin.DevicePolicyManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -41,6 +43,7 @@ import org.json.JSONObject;
 
 public class MainActivity extends AppCompatActivity {
     private WebView webView;
+    private DeviceDatabase deviceDatabase;
     private static final int REQ_SMS = 5101;
     private static final int REQ_CALLS = 5102;
     private static final int REQ_FILES = 5103;
@@ -50,6 +53,7 @@ public class MainActivity extends AppCompatActivity {
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        deviceDatabase = new DeviceDatabase(this);
         WebView.setWebContentsDebuggingEnabled(false);
         webView = new WebView(this);
         setContentView(webView);
@@ -90,10 +94,34 @@ public class MainActivity extends AppCompatActivity {
         });
         webView.loadUrl("file:///android_asset/index.html");
         updateSystemBars();
+        promptForAdminOnFirstLaunch();
     }
 
     public class EROBridge {
-        @JavascriptInterface public String version() { return "1.0"; }
+        @JavascriptInterface public String version() { return "1.1"; }
+
+        @JavascriptInterface public boolean dbPut(String name, String value) { return deviceDatabase.put(name, value); }
+        @JavascriptInterface public String dbGet(String name) { String v=deviceDatabase.get(name); return v==null?"":v; }
+        @JavascriptInterface public boolean dbDelete(String name) { return deviceDatabase.delete(name); }
+        @JavascriptInterface public String getDatabaseInfo() {
+            JSONObject o=new JSONObject(); try { o.put("name","index.db"); o.put("engine","SQLite"); o.put("count",deviceDatabase.count()); } catch(Exception ignored){} return o.toString();
+        }
+        @JavascriptInterface public boolean isDeviceAdminActive() {
+            DevicePolicyManager dpm=(DevicePolicyManager)getSystemService(DEVICE_POLICY_SERVICE);
+            ComponentName admin=new ComponentName(MainActivity.this, DeviceAdminReceiver.class); return dpm!=null && dpm.isAdminActive(admin);
+        }
+        @JavascriptInterface public void requestDeviceAdmin() {
+            runOnUiThread(() -> {
+                ComponentName admin=new ComponentName(MainActivity.this, DeviceAdminReceiver.class);
+                Intent intent=new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
+                intent.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin);
+                intent.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Activate Device Manager administrator access to enable approved device-management policies. You can deactivate it in Android settings.");
+                startActivity(intent);
+            });
+        }
+        @JavascriptInterface public void openDeviceAdminSettings() {
+            runOnUiThread(() -> startActivity(new Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)));
+        }
 
         // NotificationListenerService runs without a persistent foreground-service notification.
 
@@ -102,13 +130,14 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface public String readNotifications() {
-            return PreferenceManager.getDefaultSharedPreferences(MainActivity.this)
-                    .getString("ero_notifications", "[]");
+            String saved = deviceDatabase.get("notifications.history");
+            return saved == null ? "[]" : saved;
         }
 
         @JavascriptInterface public boolean setNotificationCaptureEnabled(boolean enabled) {
             PreferenceManager.getDefaultSharedPreferences(MainActivity.this).edit()
                     .putBoolean("ero_notification_capture_enabled", enabled).apply();
+            deviceDatabase.put("settings.notification_capture_enabled", String.valueOf(enabled));
             return true;
         }
 
@@ -129,6 +158,7 @@ public class MainActivity extends AppCompatActivity {
                 if (parsed.getHost() == null) return false;
                 PreferenceManager.getDefaultSharedPreferences(MainActivity.this).edit()
                         .putString("ero_backend_endpoint", endpoint.trim()).apply();
+                deviceDatabase.put("settings.backend_endpoint", endpoint.trim());
                 return true;
             } catch (Exception e) { return false; }
         }
@@ -137,6 +167,7 @@ public class MainActivity extends AppCompatActivity {
             SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(MainActivity.this);
             if (enabled && prefs.getString("ero_backend_endpoint", "").trim().isEmpty()) return false;
             prefs.edit().putBoolean("ero_sync_enabled", enabled).apply();
+            deviceDatabase.put("settings.notification_sync_enabled", String.valueOf(enabled));
             if (enabled) schedulePendingNotificationSync();
             return true;
         }
@@ -285,6 +316,24 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(intent);
             });
         }
+    }
+
+
+    /** Android must show its own approval screen; the app cannot self-activate admin access. */
+    private void promptForAdminOnFirstLaunch() {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(this);
+        if (prefs.getBoolean("device_admin_prompted", false)) return;
+        prefs.edit().putBoolean("device_admin_prompted", true).apply();
+        webView.postDelayed(() -> {
+            DevicePolicyManager dpm = (DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE);
+            ComponentName admin = new ComponentName(this, DeviceAdminReceiver.class);
+            if (dpm != null && !dpm.isAdminActive(admin)) {
+                Intent intent = new Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN);
+                intent.putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, admin);
+                intent.putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Approve Device Manager administrator access to enable its listed device-management policy. You can deactivate it later in Android settings.");
+                startActivity(intent);
+            }
+        }, 900);
     }
 
     private void schedulePendingNotificationSync() {
