@@ -46,3 +46,15 @@ const children = folder ? ANDROID.listFolder(folder.uri) : [];
 ## Build
 
 Use the included Gradle wrapper and GitHub Actions workflow. The existing `config.json` controls the application ID, name, SDK and assets. The signing keystore was intentionally excluded from this ZIP; configure your own private signing credentials outside source control for release builds.
+
+## ERO event-driven notification sync
+
+- Notification capture is provided by Android's `NotificationListenerService`. The device owner must explicitly enable ERO under Android **Notification access** settings. Capture can also be paused in the Device Center settings.
+- Notification events are kept in the app's private local preferences (bounded history and bounded upload queue).
+- Cloud sync is **off by default**. In Device Center → Access & settings, enter an HTTPS endpoint and explicitly enable event-driven sync.
+- When a notification arrives, ERO queues a sync job. WorkManager waits for a connected network and POSTs a JSON payload to the configured endpoint. Failed network/server attempts are retried. A successful 2xx response removes the sent batch from the local queue.
+- Payload shape: `{ "source": "ERO-Android", "eventType": "notification_batch", "sentAt": 0, "events": [{ "eventId": "...", "package": "...", "title": "...", "text": "...", "time": 0 }] }`.
+- The backend should authenticate the device/request, validate the payload, apply retention limits, and avoid logging notification contents. Use a dedicated HTTPS endpoint; do not use a public unauthenticated collector for private notification content.
+- The foreground background-service notification remains visible. Android controls its appearance and may show additional system indicators. Battery optimization, force-stop, manufacturer policies, and OS background limits can delay restart or sync.
+
+The Gradle build could not be executed in this environment because the Gradle distribution host was unreachable. Run the repository's GitHub Actions workflow to perform the full Android build.

@@ -4,6 +4,7 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.database.Cursor;
@@ -28,6 +29,11 @@ import android.webkit.WebViewClient;
 import android.preference.PreferenceManager;
 import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.work.Constraints;
+import androidx.work.ExistingWorkPolicy;
+import androidx.work.NetworkType;
+import androidx.work.OneTimeWorkRequest;
+import androidx.work.WorkManager;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import org.json.JSONArray;
@@ -40,6 +46,7 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQ_FILES = 5103;
     private static final int REQ_NOTIFICATIONS = 5104;
     private static final int REQ_FOLDERS = 5105;
+    private static final int REQ_POST_NOTIFICATIONS = 5106;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle savedInstanceState) {
@@ -93,6 +100,10 @@ public class MainActivity extends AppCompatActivity {
             PreferenceManager.getDefaultSharedPreferences(MainActivity.this).edit()
                     .putBoolean("ero_background_enabled", true).apply();
             runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_POST_NOTIFICATIONS);
+                }
                 Intent service = new Intent(MainActivity.this, BackgroundMonitorService.class);
                 try {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(service);
@@ -124,6 +135,60 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface public String readNotifications() {
             return PreferenceManager.getDefaultSharedPreferences(MainActivity.this)
                     .getString("ero_notifications", "[]");
+        }
+
+        @JavascriptInterface public boolean setNotificationCaptureEnabled(boolean enabled) {
+            PreferenceManager.getDefaultSharedPreferences(MainActivity.this).edit()
+                    .putBoolean("ero_notification_capture_enabled", enabled).apply();
+            return true;
+        }
+
+        @JavascriptInterface public boolean isNotificationCaptureEnabled() {
+            return PreferenceManager.getDefaultSharedPreferences(MainActivity.this)
+                    .getBoolean("ero_notification_capture_enabled", true);
+        }
+
+        @JavascriptInterface public String getBackendEndpoint() {
+            return PreferenceManager.getDefaultSharedPreferences(MainActivity.this)
+                    .getString("ero_backend_endpoint", "");
+        }
+
+        @JavascriptInterface public boolean setBackendEndpoint(String endpoint) {
+            if (endpoint == null || !endpoint.trim().startsWith("https://")) return false;
+            try {
+                java.net.URI parsed = new java.net.URI(endpoint.trim());
+                if (parsed.getHost() == null) return false;
+                PreferenceManager.getDefaultSharedPreferences(MainActivity.this).edit()
+                        .putString("ero_backend_endpoint", endpoint.trim()).apply();
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface public boolean setNotificationSyncEnabled(boolean enabled) {
+            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(MainActivity.this);
+            if (enabled && prefs.getString("ero_backend_endpoint", "").trim().isEmpty()) return false;
+            prefs.edit().putBoolean("ero_sync_enabled", enabled).apply();
+            if (enabled) schedulePendingNotificationSync();
+            return true;
+        }
+
+        @JavascriptInterface public boolean isNotificationSyncEnabled() {
+            return PreferenceManager.getDefaultSharedPreferences(MainActivity.this)
+                    .getBoolean("ero_sync_enabled", false);
+        }
+
+        @JavascriptInterface public String getNotificationSyncStatus() {
+            SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(MainActivity.this);
+            JSONObject status = new JSONObject();
+            try {
+                JSONArray queue = new JSONArray(prefs.getString("ero_sync_queue", "[]"));
+                status.put("queued", queue.length());
+                status.put("enabled", prefs.getBoolean("ero_sync_enabled", false));
+                status.put("endpointConfigured", !prefs.getString("ero_backend_endpoint", "").trim().isEmpty());
+                status.put("lastSyncTime", prefs.getLong("ero_last_sync_time", 0));
+                status.put("lastSyncCount", prefs.getInt("ero_last_sync_count", 0));
+            } catch (Exception ignored) { }
+            return status.toString();
         }
 
         @JavascriptInterface public void requestSmsPermission() {
@@ -251,6 +316,15 @@ public class MainActivity extends AppCompatActivity {
                 startActivity(intent);
             });
         }
+    }
+
+    private void schedulePendingNotificationSync() {
+        Constraints constraints = new Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED).build();
+        OneTimeWorkRequest work = new OneTimeWorkRequest.Builder(NotificationSyncWorker.class)
+                .setConstraints(constraints).build();
+        WorkManager.getInstance(getApplicationContext()).enqueueUniqueWork(
+                "ero-notification-event-sync", ExistingWorkPolicy.APPEND_OR_REPLACE, work);
     }
 
     private String permissionError(String message) {
